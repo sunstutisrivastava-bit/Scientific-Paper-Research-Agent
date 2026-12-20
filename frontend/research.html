@@ -1,0 +1,157 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Research · Paper Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Newsreader:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script></head><body>
+<main class="wrap page" style="max-width:1200px"><div class="lab">
+
+<aside class="side">
+ <h1>New search</h1>
+ <textarea id="q" aria-label="Your research question" placeholder="Example: Find 8 papers on quantum machine learning"></textarea>
+ <div class="row"><button id="go">Run research</button><button id="stop" class="ghost" hidden>Stop</button></div>
+ <p id="status" class="note" role="status"></p>
+ <div class="ex2 chips">
+  <button type="button" data-q="Download and summarize the findings of this paper: https://pmc.ncbi.nlm.nih.gov/articles/PMC11379842/pdf/11671_2024_Article_4070.pdf">Test 1: summarize a PMC paper</button>
+  <button type="button" data-q="Can you find 8 papers on quantum machine learning?">Test 2: 8 papers on quantum ML</button>
+  <button type="button" data-q="Find recent papers (2023-2024) about CRISPR applications in treating genetic disorders, focusing on clinical trials and safety protocols">Test 3: CRISPR papers</button>
+  <button type="button" data-q="Find and analyze papers from 2023-2024 about the application of transformer architectures in protein folding prediction, specifically looking for novel architectural modifications with experimental validation.">Test 4: protein folding</button>
+ </div>
+ <h3>Task bar</h3>
+ <p class="note" id="tasknote">Everything the agent does will be listed here.</p>
+ <ol class="tasks" id="tasks"></ol>
+</aside>
+
+<section>
+ <ol class="flow small" aria-label="Agent progress"><li class="node" data-k="decision_making">Decide</li><li class="node" data-k="planning">Plan</li><li class="node" data-k="agent">Write</li><li class="node" data-k="tools">Fetch</li><li class="node" data-k="judge">Review</li></ol>
+
+ <div class="screen" id="screen"><h2>Ready when you are</h2><p class="doing">Type a question on the left and press Run research. Each phase will appear here as it finishes.</p></div>
+
+ <div class="cp" id="cp" hidden>
+  <h2>Is this what you want me to search?</h2>
+  <p class="note">I will go ahead with the plan below. You can change anything before I start searching.</p>
+  <div class="prose" id="cpplan"></div>
+  <div class="row"><button id="approve">Yes, continue</button><button class="ghost" id="chg">I want to change something</button></div>
+  <div id="chgbox" hidden><textarea id="chgtext" placeholder="Example: only papers from 2023 to 2024, and focus on clinical trials"></textarea><div class="row"><button id="revise">Update the plan</button></div></div>
+ </div>
+
+ <section class="sheet" id="sheet" hidden><div class="prose" id="answer"></div></section>
+
+ <div class="panel" id="after" hidden>
+  <h2>Are you satisfied with this result?</h2>
+  <div class="row"><button id="sat">Yes, I am satisfied</button><button class="ghost" id="enh">Enhance the answer</button><button class="ghost" id="copy">Copy</button></div>
+  <p id="thanks" class="note" hidden>Glad it helped. This answer is saved in History. You can still make a file below.</p>
+  <div id="enhbox" hidden><textarea id="enhtext" placeholder="Example: add a comparison of the methods and mention sample sizes"></textarea><div class="row"><button id="enhgo">Improve it</button></div></div>
+  <h2 style="margin-top:22px">Files</h2>
+  <p class="note">Make a file from this answer, change a file you made earlier (the old one stays as a version), or make a new one.</p>
+  <div class="row"><select id="fmt" aria-label="File type"><option value="md">Markdown (.md)</option><option value="docx">Word (.docx)</option></select><input type="text" id="finst" placeholder="What should the file contain? Leave empty for a full report"><button id="mk">Create file</button></div>
+  <p id="fstatus" class="note" role="status"></p>
+  <div id="files"></div>
+ </div>
+</section>
+</div></main>
+
+<script src="app.js"></script>
+<script>
+const nodes=[...document.querySelectorAll(".node")];
+const PH={decision_making:"Decision phase",planning:"Planning phase",agent:"Agent phase",tools:"Tool phase",judge:"Judge phase"};
+let sid=null,ctrl=null,lastQuery="",lastAnswer="",fileCount=0;
+const q0=new URLSearchParams(location.search).get("q");if(q0)$("q").value=q0;
+document.querySelectorAll(".chips button").forEach(b=>b.onclick=()=>{$("q").value=b.dataset.q});
+const clock=()=>new Date().toLocaleTimeString();
+function setScreen(title,doing,text){
+ const s=$("screen");s.innerHTML="";
+ const h=document.createElement("h2");h.textContent=title;const p=document.createElement("p");p.className="doing";p.textContent=doing;s.append(h,p);
+ if(text){const d=document.createElement("div");d.className="prose";d.innerHTML=md(text);s.append(d)}
+}
+function addTask(ev){
+ $("tasknote").hidden=true;
+ const li=document.createElement("li");if(/revision/i.test(ev.title))li.className="warn";
+ const b=document.createElement("b");b.textContent=ev.title;const sm=document.createElement("small");sm.textContent=clock()+(ev.next?"  next: "+ev.next:"");
+ li.append(b,sm);
+ if(ev.text){const d=document.createElement("details");const su=document.createElement("summary");su.textContent="Details";const bd=document.createElement("div");bd.className="body";bd.textContent=ev.text;d.append(su,bd);li.append(d)}
+ $("tasks").append(li);$("tasks").scrollTop=1e9;
+}
+function mark(n){nodes.forEach(e=>{e.classList.remove("on");if(e.dataset.k===n)e.classList.add("on","seen")})}
+function busy(on){$("go").disabled=on;$("stop").hidden=!on;["approve","revise","enhgo","sat","enh"].forEach(i=>$(i).disabled=on)}
+function fail(m){$("status").className="note err";$("status").textContent=m}
+
+function handle(ev){
+ if(ev.type==="session"){sid=ev.id}
+ else if(ev.type==="phase"){
+  addTask(ev);mark(ev.node);
+  setScreen(ev.title,ev.next?"Next: "+ev.next:"",ev.text);
+ }else if(ev.type==="checkpoint"){
+  nodes.forEach(e=>e.classList.remove("on"));
+  $("cpplan").innerHTML=md(ev.plan);$("cp").hidden=false;$("chgbox").hidden=true;$("chgtext").value="";
+  setScreen("Waiting for you","The plan is ready. Check it below, then continue or ask for a change.");
+  addTask({title:"Waiting for your review",text:"",next:""});
+  $("cp").scrollIntoView({behavior:"smooth",block:"nearest"});
+ }else if(ev.type==="final"){
+  nodes.forEach(e=>e.classList.remove("on"));$("cp").hidden=true;
+  lastAnswer=ev.text;$("answer").innerHTML=md(lastAnswer);$("sheet").hidden=false;$("after").hidden=false;$("thanks").hidden=true;
+  setScreen("Finished","The answer is below. Tell me if you want it changed or turned into a file.");
+  addTask({title:"Final answer ready",text:"",next:""});
+  store.add(lastQuery,lastAnswer);$("status").className="note";$("status").textContent="Done. Saved to History.";
+ }else if(ev.type==="note"){addTask({title:ev.text,text:"",next:""})}
+ else if(ev.type==="error"){fail("Error: "+ev.text);setScreen("Something went wrong",ev.text)}
+}
+async function stream(url,body){
+ busy(true);ctrl=new AbortController();$("status").className="note";$("status").textContent="Working. A full run usually takes 1 to 4 minutes.";
+ try{
+  const res=await apiFetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ctrl.signal});
+  if(!res.ok)throw new Error("Server returned "+res.status);
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf="";
+  while(true){
+   const {value,done}=await rd.read();if(done)break;
+   buf+=dec.decode(value,{stream:true});let i;
+   while((i=buf.indexOf("\n\n"))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+2);if(line.startsWith("data:"))handle(JSON.parse(line.slice(5)))}
+  }
+ }catch(e){if(e.name==="AbortError")fail("Stopped.");else fail("Request failed: "+e.message)}
+ finally{busy(false)}
+}
+
+$("go").onclick=()=>{
+ const query=$("q").value.trim();if(query.length<3){fail("Enter a question first.");return}
+ lastQuery=query;sid=null;fileCount=0;
+ $("tasks").innerHTML="";$("tasknote").hidden=true;$("cp").hidden=true;$("sheet").hidden=true;$("after").hidden=true;$("files").innerHTML="";
+ nodes.forEach(e=>e.classList.remove("on","seen"));
+ setScreen("Starting","Sending your question to the agent.");
+ stream("/api/session",{query});
+};
+$("stop").onclick=()=>ctrl&&ctrl.abort();
+$("approve").onclick=()=>{$("cp").hidden=true;stream(`/api/session/${sid}/resume`,{action:"approve"})};
+$("chg").onclick=()=>{$("chgbox").hidden=false;$("chgtext").focus()};
+$("revise").onclick=()=>{const t=$("chgtext").value.trim();if(!t)return;$("cp").hidden=true;stream(`/api/session/${sid}/resume`,{action:"revise",text:t})};
+$("sat").onclick=()=>{$("thanks").hidden=false;$("enhbox").hidden=true};
+$("enh").onclick=()=>{$("enhbox").hidden=false;$("enhtext").focus()};
+$("enhgo").onclick=()=>{const t=$("enhtext").value.trim();if(t.length<3)return;$("enhbox").hidden=true;$("enhtext").value="";$("sheet").hidden=true;stream(`/api/session/${sid}/enhance`,{text:t})};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(lastAnswer);$("copy").textContent="Copied"}catch{$("copy").textContent="Copy failed"}setTimeout(()=>$("copy").textContent="Copy",1500)};
+
+async function makeFile(body,btn){
+ btn.disabled=true;$("fstatus").className="note";$("fstatus").textContent="Creating the file. This takes about 10 to 30 seconds.";
+ try{
+  const r=await apiFetch(`/api/session/${sid}/file`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||("Server returned "+r.status));
+  addFile(j.file);fileCount++;$("fstatus").textContent="File ready.";
+ }catch(e){$("fstatus").className="note err";$("fstatus").textContent="Could not create the file: "+e.message}
+ finally{btn.disabled=false}
+}
+$("mk").onclick=()=>makeFile({mode:fileCount?"new":"generate",fmt:$("fmt").value,instruction:$("finst").value},$("mk"));
+function addFile(f){
+ const d=document.createElement("div");d.className="fileitem";
+ const t=document.createElement("b");t.textContent=f.name;
+ const m=document.createElement("small");m.textContent="  version "+f.version+(f.instruction?"  |  "+f.instruction:"");
+ const row=document.createElement("div");row.className="row";
+ const dl=document.createElement("a");dl.className="btn ghost";dl.href=f.url;dl.textContent="Download";
+ const pv=document.createElement("button");pv.className="ghost";pv.textContent="Preview";
+ const ch=document.createElement("button");ch.className="ghost";ch.textContent="Change this file";
+ const pre=document.createElement("div");pre.className="prose";pre.hidden=true;pre.innerHTML=md(f.content);
+ pv.onclick=()=>{pre.hidden=!pre.hidden};
+ const box=document.createElement("div");box.className="row";box.hidden=true;
+ const inp=document.createElement("input");inp.type="text";inp.placeholder="What should change? Example: make it shorter";
+ const go=document.createElement("button");go.textContent="Save as new version";
+ box.append(inp,go);ch.onclick=()=>{box.hidden=!box.hidden;inp.focus()};
+ go.onclick=()=>{if(inp.value.trim())makeFile({mode:"modify",fmt:f.fmt,instruction:inp.value,file_id:f.id},go)};
+ row.append(dl,pv,ch);d.append(t,m,row,box,pre);$("files").prepend(d);
+}
+</script></body></html>

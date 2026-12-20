@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How it works · Paper Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Newsreader:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main class="wrap page">
+<h1>How it works</h1>
+<p class="lead">Paper Agent is a LangGraph workflow with five nodes, a Gemini language model and the CORE open-access paper index.</p>
+<h2>What happens when you press Run</h2>
+<ol class="how">
+<li><b>Decide.</b> The model checks if your question needs papers. Small talk gets a direct reply and the run ends.</li>
+<li><b>Plan.</b> It writes a step-by-step plan and chooses from three tools: search papers, download a paper, ask a human.</li>
+<li><b>Your review.</b> After planning, the agent stops and shows you the plan. You can continue or ask for a change, and the plan is rewritten.</li>
+<li><b>Write and Fetch.</b> The model calls the tools, reads the results and drafts an answer with inline citations. This loop repeats until no more tool calls are needed.</li>
+<li><b>Review.</b> A judge call checks that the answer addresses your question, is thorough and cites sources. If not, the feedback goes back to Plan. After two reviews the answer is accepted.</li>
+<li><b>Your decision.</b> When the answer is ready you can accept it, ask for improvements, or turn it into a Markdown or Word file, and change that file later as a new version.</li>
+</ol>
+<h2>Tips for better questions</h2>
+<ul class="how">
+<li>Name the topic and the years, for example "CRISPR clinical trials 2023-2024".</li>
+<li>Say how many papers you want. The agent can fetch 1 to 10 per search.</li>
+<li>To summarize one paper, paste a direct PDF link. arXiv links work reliably.</li>
+</ul>
+<h2>Limits</h2>
+<ul class="how">
+<li>Only open-access papers in CORE are searchable.</li>
+<li>Some publishers block automated downloads. The agent then falls back to abstracts.</li>
+<li>The review step does not verify that cited papers exist. Check citations yourself.</li>
+<li>Runs take one to a few minutes, and free Gemini keys have daily request limits.</li>
+</ul>
+<div class="row"><a class="btn" href="research.html">Start a search</a></div>
+</main><script src="app.js"></script></body></html>

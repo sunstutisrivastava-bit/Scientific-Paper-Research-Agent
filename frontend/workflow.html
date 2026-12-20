@@ -1,0 +1,32 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workflow · Paper Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Newsreader:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script></head><body>
+<main class="wrap page">
+<h1>Workflow</h1>
+<p class="lead">Read straight from the running code: the compiled graph, the tools and the prompts.</p>
+<p id="status" role="status">Loading...</p>
+<h2>Graph</h2>
+<div id="graph"></div>
+<details class="log"><summary>Mermaid source (app.get_graph().draw_mermaid())</summary><pre id="src"></pre></details>
+<h2>Agent state</h2>
+<ul class="how"><li><code>requires_research</code>: whether the query needs research.</li><li><code>num_feedback_requests</code>: how many times the judge has reviewed an answer.</li><li><code>is_good_answer</code>: whether the final answer passed the judge.</li><li><code>messages</code>: the conversation between the user, the model and the tools.</li></ul>
+<h2>Tools</h2>
+<div id="tools"></div>
+<h2>Prompts</h2>
+<div id="prompts"></div>
+</main>
+<script src="app.js"></script>
+<script>
+(async()=>{
+ try{
+  const j=await (await fetch("/api/workflow")).json();
+  if(!j.ok)throw new Error(j.error);
+  $("status").hidden=true;$("src").textContent=j.mermaid;
+  try{mermaid.initialize({startOnLoad:false,theme:"neutral"});const {svg}=await mermaid.render("g1",j.mermaid);$("graph").innerHTML=svg}
+  catch{$("graph").textContent="The diagram could not be drawn. The source is below."}
+  j.tools.forEach(t=>{const d=document.createElement("details");d.className="item";const s=document.createElement("summary");s.textContent=t.name;const p=document.createElement("pre");p.textContent=t.description;d.append(s,p);$("tools").append(d)});
+  Object.entries(j.prompts).forEach(([k,v])=>{const d=document.createElement("details");d.className="item";const s=document.createElement("summary");s.textContent=k;const p=document.createElement("pre");p.textContent=v.trim();d.append(s,p);$("prompts").append(d)});
+ }catch(e){$("status").textContent="Could not load the workflow: "+e.message}
+})();
+</script></body></html>

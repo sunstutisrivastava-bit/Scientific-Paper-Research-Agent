@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>History · Paper Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Newsreader:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script></head><body>
+<main class="wrap page">
+<h1>History</h1>
+<p class="lead">Your last 50 searches, saved in this browser only.</p>
+<div id="empty" hidden><p>No saved searches yet.</p><a class="btn" href="research.html">Run your first search</a></div>
+<div id="list"></div>
+<div class="row"><button class="ghost" id="clear" hidden>Delete all</button></div>
+</main>
+<script src="app.js"></script>
+<script>
+function btn(t,f){const b=document.createElement("button");b.className="ghost";b.textContent=t;b.onclick=f;return b}
+function render(){
+ const v=store.get(),list=$("list");list.innerHTML="";
+ $("empty").hidden=v.length>0;$("clear").hidden=!v.length;
+ v.forEach(x=>{
+  const d=document.createElement("details"),s=document.createElement("summary"),t=document.createElement("span"),m=document.createElement("small");
+  d.className="item";t.textContent=x.q.length>110?x.q.slice(0,110)+"…":x.q;m.textContent=new Date(x.t).toLocaleString();s.append(t,m);
+  const body=document.createElement("div");body.className="prose";body.innerHTML=md(x.a);
+  const row=document.createElement("div");row.className="row";
+  row.append(btn("Download .md",()=>saveFile("research_answer.md",x.a)),btn("Delete",()=>{store.remove(x.id);render()}));
+  d.append(s,body,row);list.append(d);
+ });
+}
+$("clear").onclick=()=>{if(confirm("Delete all saved searches?")){store.clear();render()}};
+render();
+</script></body></html>

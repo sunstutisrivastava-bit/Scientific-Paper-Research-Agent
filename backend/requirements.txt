@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+langchain==0.2.16
+langchain-core==0.2.43
+langchain-community==0.2.16
+langgraph==0.2.18
+langgraph-checkpoint==1.0.12
+langchain-google-genai==1.0.10
+langsmith==0.1.114
+pdfplumber
+python-dotenv
+requests
+python-docx

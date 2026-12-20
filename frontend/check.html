@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>System check · Paper Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Newsreader:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main class="wrap page">
+<h1>System check</h1>
+<p class="lead">The test cells from the notebook, run on the server. Each one calls the same code as before.</p>
+<div class="row"><button id="all">Run all checks</button></div>
+<div id="list"></div>
+</main>
+<script src="app.js"></script>
+<script>
+const checks=[
+ {id:"versions",t:"Package versions",d:"Notebook cells 7, 10, 11, 31 and 36. Lists the installed libraries and the model name.",url:"/api/check/versions"},
+ {id:"gemini",t:"Gemini connection",d:"Notebook cells 8 and 9. Asks the model to reply \"Gemini is working\".",url:"/api/check/gemini"},
+ {id:"core",t:"CORE API key",d:"Notebook cell 16. Searches CORE for \"machine learning\" and lists 3 titles.",url:"/api/check/core"},
+ {id:"tools",t:"Tool calling",d:"Notebook cells 29 and 30. The model calls search-papers, and the result goes back to the model.",url:"/api/check/tools"}
+];
+const list=$("list");
+checks.forEach(c=>{
+ const d=document.createElement("div");d.className="chk";
+ d.innerHTML='<h3></h3><p></p><div class="row"><button class="ghost">Run</button><span class="st" role="status"></span></div><pre hidden></pre>';
+ d.querySelector("h3").textContent=c.t;d.querySelector("p").textContent=c.d;
+ c.el=d;c.btn=d.querySelector("button");c.st=d.querySelector(".st");c.pre=d.querySelector("pre");
+ c.btn.onclick=()=>run(c);list.append(d);
+});
+async function run(c){
+ c.btn.disabled=true;c.st.className="st";c.st.textContent="Running...";c.pre.hidden=true;
+ try{
+  const r=await apiFetch(c.url);
+  if(!r.ok)throw new Error("Server returned "+r.status);
+  const j=await r.json();
+  c.st.className="st "+(j.ok?"pass":"fail");c.st.textContent=j.ok?"Passed":"Failed";
+  c.pre.textContent=JSON.stringify(j,null,2);c.pre.hidden=false;
+ }catch(e){c.st.className="st fail";c.st.textContent="Failed: "+e.message}
+ finally{c.btn.disabled=false}
+}
+$("all").onclick=async()=>{$("all").disabled=true;for(const c of checks)await run(c);$("all").disabled=false};
+</script></body></html>
